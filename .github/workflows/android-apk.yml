@@ -1,5 +1,4 @@
 # Builds the Android APK in the cloud (free GitHub Actions) - no Android Studio needed.
-# Push this project to GitHub -> Actions tab -> "Build Android APK" -> download the artifact.
 name: Build Android APK
 
 on:
@@ -16,7 +15,9 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - uses: android-actions/setup-android@v3
+      # The Android SDK is already installed on GitHub's Ubuntu machines.
+      - name: Accept Android SDK licences
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
