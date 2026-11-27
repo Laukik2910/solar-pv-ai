@@ -1,0 +1,13 @@
+numpy>=1.26
+pandas>=2.1
+scikit-learn>=1.4
+xgboost>=2.0
+pyyaml>=6.0
+joblib>=1.3
+streamlit>=1.45
+plotly>=5.20
+matplotlib>=3.8
+# Optional
+shap>=0.45          # SHAP explainability plot during training (skipped if missing)
+# fastapi>=0.110    # uncomment when you build the backend (src/solarpv/api.py)
+# uvicorn>=0.29

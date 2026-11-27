@@ -1,0 +1,17 @@
+# Run from the backend/ folder:  docker compose up --build
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2
+    ports: ["1883:1883"]
+    volumes: ["./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro"]
+  backend:
+    build: { context: .., dockerfile: backend/Dockerfile }
+    env_file: .env
+    environment:
+      MQTT_HOST: mosquitto
+      DATABASE_URL: sqlite:////data/solarpv.db
+    volumes: ["solarpv-data:/data"]
+    ports: ["8000:8000"]
+    depends_on: [mosquitto]
+volumes:
+  solarpv-data:

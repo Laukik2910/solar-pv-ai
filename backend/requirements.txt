@@ -1,0 +1,8 @@
+# Backend (install together with ../requirements.txt for the AI package)
+fastapi>=0.110
+uvicorn[standard]>=0.29
+sqlalchemy>=2.0
+paho-mqtt>=2.0
+httpx>=0.27            # simulator + tests
+# psycopg[binary]>=3.1 # uncomment for PostgreSQL in the cloud phase
+# amqtt>=0.11          # optional pure-Python MQTT broker for local testing

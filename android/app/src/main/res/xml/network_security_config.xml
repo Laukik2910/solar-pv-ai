@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The backend runs on a laptop in the local network over plain HTTP during development.
+     For the cloud phase switch the server to HTTPS and remove cleartext permission. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

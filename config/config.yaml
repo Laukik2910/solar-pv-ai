@@ -1,0 +1,110 @@
+# ============================================================
+# Solar PV AI - central configuration
+# Every script and the Streamlit app read from this file.
+# Change behaviour here, not in code.
+# ============================================================
+
+data:
+  raw_dir: data/raw            # put the GPVS CSVs here (F0M.csv ... F7M.csv)
+  sample_dir: data/sample      # synthetic GPVS-shaped data (runs without the real data)
+  processed_dir: data/processed  # cached window-feature tables (scripts/build_processed.py)
+  file_pattern: "F{idx}M.csv"  # MPPT files. Use "F{idx}L.csv" for IPPT mode.
+  # GPVS faults are introduced roughly halfway through each experiment.
+  #  drop_pre_fault : discard the pre-fault part of fault files (cleanest labels, recommended)
+  #  relabel_normal : label the pre-fault part of fault files as Normal (more normal data)
+  #  whole_file     : label the entire file as the fault (what Wali & Khan 2021 did)
+  label_mode: drop_pre_fault
+  fault_onset_fraction: 0.5
+  onset_guard_fraction: 0.05   # dropped around the onset in every mode
+
+# Class id = GPVS file index (F0..F7)
+classes:
+  0: {name: Normal,                              group: Normal}
+  1: {name: Inverter fault,                      group: Inverter}
+  2: {name: Feedback sensor fault,               group: Sensor}
+  3: {name: Grid anomaly,                        group: Grid / electrical}
+  4: {name: PV array mismatch (partial shading), group: PV array}
+  5: {name: PV array mismatch (open circuit),    group: PV array}
+  6: {name: MPPT controller fault (gain),        group: Controller}
+  7: {name: MPPT controller fault (time const.), group: Controller}
+
+# Raw signal columns expected after column-name normalisation
+signals: [Ipv, Vpv, Vdc, ia, ib, ic, va, vb, vc, Iabc, If, Vabc, Vf]
+
+features:
+  #  full     : statistics of all GPVS signals (benchmark vs. published papers)
+  #  hardware : only quantities our ESP32 prototype can measure (deployment model)
+  sets: [full, hardware]
+  window_size: 200       # samples per window
+  window_step: 200       # = window_size -> non-overlapping windows, no leakage
+  stats: [mean, std, min, max]
+  add_delta: true        # last-minus-first value per signal (trend inside window)
+  # Per-unit scaling: every signal is divided by its RMS during NORMAL operation
+  # (learned from the Normal training data). Features become "relative to normal",
+  # e.g. Ipv = 0.7 means 70 % of normal current. This is what lets the model be
+  # re-used on a system of a different size (your 18 V prototype) after re-calibrating
+  # the reference with your own normal data (scripts/calibrate_reference.py).
+  per_unit: true
+  # Derived per-sample signals (evaluated with pandas.eval)
+  derived:
+    Ppv: "Vpv * Ipv"
+    Pac_proxy: "Vabc * Iabc"
+    Eff_proxy: "Pac_proxy / Ppv"
+  hardware_signals: [Vpv, Ipv, Ppv, Vabc, Iabc, Vf, Pac_proxy, Eff_proxy]
+
+split:
+  # Time-ordered split inside each file (no shuffling -> no neighbour leakage)
+  train: 0.70
+  val: 0.15
+  test: 0.15
+
+models:
+  random_state: 42
+  # Fault classifier used by the live pipeline:
+  #  auto          -> whichever of XGBoost / Random Forest has the better VALIDATION macro-F1
+  #  xgboost | random_forest -> force one
+  main_classifier: auto
+  balance_classes: true        # weight rare classes (e.g. grid anomaly F3) up during training
+  isolation_forest:
+    n_estimators: 300
+    threshold_percentile: 2.0   # anomaly threshold = this percentile of Normal validation scores
+  xgboost:
+    n_estimators: 500
+    max_depth: 6
+    learning_rate: 0.08
+    subsample: 0.9
+    colsample_bytree: 0.9
+    early_stopping_rounds: 30
+  random_forest:               # baseline
+    n_estimators: 300
+
+decision:
+  min_fault_confidence: 0.60   # below this, a fault label is not trusted
+  unknown_label: Unknown anomaly
+  sensor_label: Sensor / data problem
+  # Feature further than this many training-ranges outside [min, max] -> data problem
+  out_of_range_margin: 1.0
+
+# Plausibility ranges (raw signals). Outside -> "Sensor / data problem", not a solar fault.
+validity_ranges:
+  Ipv: [-1, 50]
+  Vpv: [-5, 1000]
+  Vdc: [-5, 1500]
+  Vf:  [40, 70]
+  If:  [40, 70]
+
+health:
+  weights:                     # normalised to sum to 1
+    anomaly: 0.30
+    fault_probability: 0.35
+    efficiency: 0.20
+    stability: 0.15
+  bands:                       # lower bound -> label (our own index, not an industry standard)
+    80: Healthy
+    60: Warning
+    40: Degraded
+    0: Critical
+
+paths:
+  models_dir: models
+  reports_dir: reports
